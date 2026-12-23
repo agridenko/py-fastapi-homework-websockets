@@ -42,7 +42,7 @@ services:
       - theater_network_test
 
   minio:
-    image: minio/minio:RELEASE.2024-01-01T00-00-00Z
+    image: ghcr.io/minio/minio:RELEASE.2024-01-01T00-00-00Z
     container_name: minio-theater-test
     command: server /data --console-address ":9001"
     ports:
