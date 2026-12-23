@@ -92,7 +92,7 @@ services:
       - theater_network
 
   minio:
-    image: quay.io/minio/minio:latest
+    image: bitnamilegacy/minio:2025.7.23
     container_name: minio-theater
     command: server --console-address ":9001" /data
     ports:
