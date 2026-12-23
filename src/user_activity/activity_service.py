@@ -86,7 +86,7 @@ class UserActivityService(UserActivityServiceInterface):
         active_users = await self.activity_repo.get_all_active_users()
         online_users_payload = {
             "event": "online_users",
-            "users": [user.model_dump() for user in active_users]
+            "users": [user.model_dump(mode="json") for user in active_users]
         }
         await self.activity_ws_manager.send_personal_message(online_users_payload, user_id)
 
@@ -94,11 +94,14 @@ class UserActivityService(UserActivityServiceInterface):
             while True:
                 await websocket.receive_json()  # Просто чекаємо, поки клієнт щось не надішле або не відключиться
         except WebSocketDisconnect:
-            await self.activity_ws_manager.disconnect(user_id, websocket)
-
-            offline_data = UpdateUserActivitySchema(
-                user_id=user_id,
-                status="offline",
-                disconnected_at=datetime.now(timezone.utc)
+            last_connection_closed = await self.activity_ws_manager.disconnect(
+                user_id, websocket
             )
-            await self.activity_repo.update_user_activity(offline_data)
+            if last_connection_closed:
+                await self.activity_repo.update_user_activity(
+                    UpdateUserActivitySchema(
+                        user_id=user_id,
+                        status="offline",
+                        disconnected_at=datetime.now(timezone.utc),
+                    )
+                )

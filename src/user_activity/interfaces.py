@@ -68,7 +68,7 @@ class UserActivityWebSocketManagerInterface(ABC):
         pass
 
     @abstractmethod
-    async def disconnect(self, user_id: int, websocket: WebSocket) -> None:
+    async def disconnect(self, user_id: int, websocket: WebSocket) -> bool:
         """
         Remove a WebSocket connection for a user.
 

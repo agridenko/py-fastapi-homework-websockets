@@ -34,10 +34,13 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
         self.active_connections[user_id].append(websocket)
 
         if is_first_connection:
-            message = {"event": "user_connected", "user": user_data.model_dump()}
+            message = {
+                "event": "user_connected",
+                "user": user_data.model_dump(mode="json")
+            }
             await self._broadcast(message, exclude=user_id)
 
-    async def disconnect(self, user_id: int, websocket: WebSocket) -> None:
+    async def disconnect(self, user_id: int, websocket: WebSocket) -> bool:
         """
         Remove a WebSocket connection for a user and broadcast a
         "user_disconnected" event once the user has no active connections left.
@@ -49,15 +52,20 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
         Returns:
             None
         """
-        if user_id in self.active_connections:
+        sockets = self.active_connections.get(user_id)
+        if sockets is None or websocket not in sockets:
+            return False
 
-            self.active_connections[user_id].remove(websocket)
+        sockets.remove(websocket)
+        if sockets:
+            return False
 
-            if not self.active_connections[user_id]:
-                del self.active_connections[user_id]
-
-                message = {"event": "user_disconnected", "user_id": user_id}
-                await self._broadcast(message)
+        del self.active_connections[user_id]
+        await self._broadcast({
+            "event": "user_disconnected",
+            "user_id": user_id
+        })
+        return True
 
     async def _broadcast(self, message: dict, exclude: int = None) -> None:
         """

@@ -31,10 +31,10 @@ class UserActivityRepository(UserActivityRepoInterface):
             None
         """
         await self.collection.update_one(
-            {"user_id": user_data.user_id},
+            {"user_id": user_data.id},
             {
                 "$set": {
-                    "user_id": user_data.user_id,
+                    "user_id": user_data.id,
                     "email": user_data.email,
                     "status": "offline",
                 }
