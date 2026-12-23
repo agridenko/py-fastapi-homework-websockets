@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import WebSocket, WebSocketDisconnect, status
 
-from schemas.user_activity import UpdateUserActivitySchema
+from schemas.user_activity import UpdateUserActivitySchema, UserBaseDTO
 from security.interfaces import JWTAuthManagerInterface
 from exceptions import TokenExpiredError, InvalidTokenError
 from user_activity.interfaces import (
@@ -49,4 +49,57 @@ class UserActivityService(UserActivityServiceInterface):
         Returns:
             None
         """
-        # Write your code here
+        await websocket.accept()
+
+        try:
+            message = await asyncio.wait_for(websocket.receive_json(), timeout=30.0)
+        except asyncio.TimeoutError:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        token = message.get("token")
+        if not token:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        try:
+            payload = self.jwt_auth_manager.decode_access_token(token)
+            user_id = payload.get("user_id")
+            email = payload.get("email")
+
+            if not user_id:
+                raise ValueError("Missing user_id in token")
+
+        except Exception:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        now = datetime.now(timezone.utc)
+        update_data = UpdateUserActivitySchema(
+            user_id=user_id,
+            status="online",
+            connected_at=now
+        )
+        user_activity_schema = await self.activity_repo.update_user_activity(update_data)
+
+        await self.activity_ws_manager.connect(websocket, user_activity_schema)
+
+        active_users = await self.activity_repo.get_all_active_users()
+        online_users_payload = {
+            "event": "online_users",
+            "users": [user.model_dump() for user in active_users]
+        }
+        await self.activity_ws_manager.send_personal_message(online_users_payload, user_id)
+
+        try:
+            while True:
+                await websocket.receive_json()  # Просто чекаємо, поки клієнт щось не надішле або не відключиться
+        except WebSocketDisconnect:
+            await self.activity_ws_manager.disconnect(user_id, websocket)
+
+            offline_data = UpdateUserActivitySchema(
+                user_id=user_id,
+                status="offline",
+                disconnected_at=datetime.now(timezone.utc)
+            )
+            await self.activity_repo.update_user_activity(offline_data)

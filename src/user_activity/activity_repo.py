@@ -1,4 +1,6 @@
-from typing import List
+from datetime import datetime, timezone
+from typing import List, Optional
+from pymongo import UpdateOne
 
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -28,7 +30,17 @@ class UserActivityRepository(UserActivityRepoInterface):
         Returns:
             None
         """
-        # Write your code here
+        await self.db.update_one(
+            {"user_id": user_data.user_id},
+            {
+                "$set": {
+                    "user_id": user_data.user_id,
+                    "email": user_data.email,
+                    "status": "offline",
+                }
+            },
+            upsert=True
+        )
 
     async def update_user_activity(
             self,
@@ -43,7 +55,22 @@ class UserActivityRepository(UserActivityRepoInterface):
         Returns:
             UserActivitySchema: The updated activity record.
         """
-        # Write your code here
+        update_fields = {}
+        if user_data.status is not None:
+            update_fields["status"] = user_data.status
+        if user_data.connected_at is not None:
+            update_fields["connected_at"] = user_data.connected_at
+        if user_data.disconnected_at is not None:
+            update_fields["disconnected_at"] = user_data.disconnected_at
+
+        await self.db.update_one(
+            {"user_id": user_data.user_id},
+            {"$set": update_fields}
+        )
+
+        doc = await self.db.find_one({"user_id": user_data.user_id}, {"_id": 0})
+
+        return UserActivitySchema(**doc)
 
     async def get_all_active_users(self) -> List[UserActivitySchema]:
         """
@@ -52,4 +79,8 @@ class UserActivityRepository(UserActivityRepoInterface):
         Returns:
             List[UserActivitySchema]: A list of activity records for all online users.
         """
-        # Write your code here
+        cursor = self.collection.find({"status": "online"}, {"_id": 0})
+        users = []
+        async for doc in cursor:
+            users.append(UserActivitySchema(**doc))
+        return users
