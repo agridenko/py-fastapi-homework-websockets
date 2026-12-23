@@ -65,7 +65,6 @@ class UserActivityService(UserActivityServiceInterface):
         try:
             payload = self.jwt_auth_manager.decode_access_token(token)
             user_id = payload.get("user_id")
-            email = payload.get("email")
 
             if not user_id:
                 raise ValueError("Missing user_id in token")
