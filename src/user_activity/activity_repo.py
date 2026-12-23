@@ -18,7 +18,7 @@ class UserActivityRepository(UserActivityRepoInterface):
         Args:
             db (AsyncDatabase): The Motor async MongoDB database instance.
         """
-        self.db = db
+        self.collection = db.user_activity
 
     async def create_user_activity(self, user_data: UserBaseDTO) -> None:
         """
@@ -30,7 +30,7 @@ class UserActivityRepository(UserActivityRepoInterface):
         Returns:
             None
         """
-        await self.db.update_one(
+        await self.collection.update_one(
             {"user_id": user_data.user_id},
             {
                 "$set": {
@@ -63,12 +63,12 @@ class UserActivityRepository(UserActivityRepoInterface):
         if user_data.disconnected_at is not None:
             update_fields["disconnected_at"] = user_data.disconnected_at
 
-        await self.db.update_one(
+        await self.collection.update_one(
             {"user_id": user_data.user_id},
             {"$set": update_fields}
         )
 
-        doc = await self.db.find_one({"user_id": user_data.user_id}, {"_id": 0})
+        doc = await self.collection.find_one({"user_id": user_data.user_id}, {"_id": 0})
 
         return UserActivitySchema(**doc)
 
