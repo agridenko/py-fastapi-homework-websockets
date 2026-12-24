@@ -50,7 +50,7 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
             websocket (WebSocket): The WebSocket connection to remove.
 
         Returns:
-            None
+            bool: Whether the last connection was removed.
         """
         sockets = self.active_connections.get(user_id)
         if sockets is None or websocket not in sockets:
@@ -67,7 +67,7 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
         })
         return True
 
-    async def _broadcast(self, message: dict, exclude: int = None) -> None:
+    async def _broadcast(self, message: dict, exclude: Optional[int] = None) -> None:
         """
         Send a message to all connected users, optionally skipping one user.
 
@@ -78,11 +78,11 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
         Returns:
             None
         """
-        for uid, sockets in self.active_connections.items():
+        for uid, sockets in list(self.active_connections.items()):
             if uid == exclude:
                 continue
 
-            for socket in sockets:
+            for socket in list(sockets):
                 try:
                     await socket.send_json(message)
                 except Exception:
@@ -99,9 +99,8 @@ class UserActivityWebSocketManager(UserActivityWebSocketManagerInterface):
         Returns:
             None
         """
-        if user_id in self.active_connections:
-            for socket in self.active_connections[user_id]:
-                try:
-                    await socket.send_json(message)
-                except Exception:
-                    pass
+        for socket in list(self.active_connections.get(user_id, [])):
+            try:
+                await socket.send_json(message)
+            except Exception:
+                pass

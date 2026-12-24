@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
-from typing import List, Optional
-from pymongo import UpdateOne
+from typing import List
+
+from pymongo import ReturnDocument
 
 from pymongo.asynchronous.database import AsyncDatabase
 
 from schemas.user_activity import UserBaseDTO, UpdateUserActivitySchema, UserActivitySchema
-from user_activity.interfaces import UserActivityRepoInterface
+from user_activity.interfaces import UserActivityNotFoundError, UserActivityRepoInterface
 
 
 class UserActivityRepository(UserActivityRepoInterface):
@@ -47,7 +47,7 @@ class UserActivityRepository(UserActivityRepoInterface):
             user_data: UpdateUserActivitySchema
     ) -> UserActivitySchema:
         """
-        Update (or create) a user's activity record and return the resulting document.
+        Update a user's activity record and return the resulting document.
 
         Args:
             user_data (UpdateUserActivitySchema): Fields to update on the user's activity record.
@@ -55,22 +55,19 @@ class UserActivityRepository(UserActivityRepoInterface):
         Returns:
             UserActivitySchema: The updated activity record.
         """
-        update_fields = {}
-        if user_data.status is not None:
-            update_fields["status"] = user_data.status
-        if user_data.connected_at is not None:
-            update_fields["connected_at"] = user_data.connected_at
-        if user_data.disconnected_at is not None:
-            update_fields["disconnected_at"] = user_data.disconnected_at
-
-        await self.collection.update_one(
+        update_fields = user_data.model_dump(exclude={"user_id"}, exclude_none=True)
+        doc = await self.collection.find_one_and_update(
             {"user_id": user_data.user_id},
-            {"$set": update_fields}
+            {"$set": update_fields},
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
         )
+        if doc is None:
+            raise UserActivityNotFoundError(
+                f"No activity record for user {user_data.user_id}"
+            )
 
-        doc = await self.collection.find_one({"user_id": user_data.user_id}, {"_id": 0})
-
-        return UserActivitySchema(**doc)
+        return UserActivitySchema.model_validate(doc)
 
     async def get_all_active_users(self) -> List[UserActivitySchema]:
         """

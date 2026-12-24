@@ -10,6 +10,10 @@ from schemas.user_activity import (
 )
 
 
+class UserActivityNotFoundError(LookupError):
+    """Raised when a user has no activity record."""
+
+
 class UserActivityRepoInterface(ABC):
     """Abstract interface for persisting and querying user online activity."""
 
@@ -77,7 +81,7 @@ class UserActivityWebSocketManagerInterface(ABC):
             websocket (WebSocket): The WebSocket connection to remove.
 
         Returns:
-             None
+             bool: Whether the last connection was removed.
         """
         pass
 
